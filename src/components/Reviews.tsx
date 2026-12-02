@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Star, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useStore, update } from '../lib/store'
-import { Modal } from './ui'
+import { Modal, useToast } from './ui'
 import { cx, fmtDate, isHttp } from '../lib/util'
 import { logActivity } from '../lib/calc'
 
@@ -28,7 +28,7 @@ export function GoogleListingModal({ title, onClose }: { title: string; onClose:
     <Modal title={title} onClose={onClose} footer={<button className="btn btn-primary" onClick={onClose}>OK</button>}>
       <p className="text-sm">This link will open Sister Family History’s Google Business Profile once it is connected in Settings. A public Google listing was not attached to this demo, so sample reviews are shown instead.</p>
       <p className="mt-3 text-sm text-slate2">When Alice adds her Place ID and profile URL under Settings → Integrations, “See all on Google” and “Leave a review” will go to the live listing.</p>
-      <Link to="/app/settings" className="mt-4 inline-block text-sm font-semibold text-brand-dk underline" onClick={onClose}>Open Integrations settings</Link>
+      <Link to="/app/settings?tab=Integrations" className="mt-4 inline-block text-sm font-semibold text-brand-dk underline" onClick={onClose}>Open Integrations settings</Link>
     </Modal>
   )
 }
@@ -95,11 +95,11 @@ export function GoogleReviewsSection() {
 }
 
 export function RequestReview({ contactId, projectId, onClose }: { contactId: string; projectId?: string; onClose: () => void }) {
-  const s = useStore(); const { live, writeUrl } = useGoogleListing()
+  const s = useStore(); const toast = useToast(); const { live, writeUrl } = useGoogleListing()
   const c = s.contacts.find(x => x.id === contactId)
   const name = c?.name.split(' ')[0] || 'there'
   const msg = `Hi ${name},\n\nThank you for trusting Sister Family History with your family’s story. If you would like to share how the work went, a short Google review is a great help to other families.\n\n${live ? writeUrl : '(The Google review link will be added once the business profile is connected.)'}\n\nWith thanks,\nAlice Coltharp Dean\nSister Family History`
-  const copy = async () => { try { await navigator.clipboard.writeText(msg); update(q => { logActivity(q, 'contact', contactId, 'Review request message copied to send to the client.', 'note', q.settings.userName); if (projectId) logActivity(q, 'project', projectId, 'Review request prepared.', 'note', q.settings.userName) }) } catch { /* ignore */ } }
+  const copy = async () => { try { await navigator.clipboard.writeText(msg); update(q => { logActivity(q, 'contact', contactId, 'Review request message copied to send to the client.', 'note', q.settings.userName); if (projectId) logActivity(q, 'project', projectId, 'Review request prepared.', 'note', q.settings.userName) }); toast('Copied') } catch { toast('Couldn’t copy. Select the message and copy it yourself.') } }
   return (
     <Modal title="Request a Google review" onClose={onClose} footer={<><button className="btn btn-ghost" onClick={onClose}>Close</button><button className="btn btn-primary" onClick={() => { copy(); onClose() }}>Copy message</button></>}>
       <p className="mb-3 text-sm text-slate2">{live ? 'A live review link is included below.' : 'A real Google listing is not connected yet, so the message explains that the review link will be added once the profile is set up. You can still copy and send this note.'}</p>

@@ -1,23 +1,24 @@
 import { useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Cloud, Plus, Trash2, Upload, Download, HardDrive, RefreshCw, Star } from 'lucide-react'
 import { useStore, update, resetDemo, replaceState, getState } from '../lib/store'
 import type { BackupDest, LineSlug, Pkg, State } from '../lib/types'
 import { Badge, Confirm, Field, Modal, PageHeader, Switch, Tabs, useToast } from '../components/ui'
 import { LINES } from '../lib/content'
 import { unitLabel } from '../lib/calc'
-import { download, fmtDate, money2, uid } from '../lib/util'
+import { download, fmtDate, fmtDateTime, localISODate, money2, uid } from '../lib/util'
 
 const TABS = ['Business', 'Services & prices', 'Quotes & invoices', 'Payments', 'Integrations', 'Client portal', 'Notifications', 'Backup', 'Data'] as const
 const Row = ({ label, sub, children }: { label: string; sub?: string; children: React.ReactNode }) => <div className="flex items-center justify-between gap-4 border-b border-line py-3 last:border-0"><div><div className="text-sm font-medium">{label}</div>{sub && <div className="text-xs text-slate2">{sub}</div>}</div>{children}</div>
-const stamp = (s?: string) => s ? new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never'
+const stamp = (s?: string) => s ? fmtDateTime(s) : 'Never'
 
 export default function SettingsPage() {
-  const s = useStore(); const toast = useToast(); const [tab, setTab] = useState<(typeof TABS)[number]>('Business'); const [reset, setReset] = useState(false); const st = s.settings
+  const s = useStore(); const toast = useToast(); const [sp, setSp] = useSearchParams(); const requested = sp.get('tab') || ''; const tab = (TABS as readonly string[]).includes(requested) ? requested as (typeof TABS)[number] : 'Business'; const [reset, setReset] = useState(false); const st = s.settings
   const set = (fn: (x: typeof st) => void) => update(q => fn(q.settings))
   return (
     <div>
       <PageHeader title="Settings" sub="Less-used options live here. Everything saves automatically." />
-      <Tabs tabs={TABS} value={tab} onChange={setTab} />
+      <Tabs tabs={TABS} value={tab} onChange={t => setSp({ tab: t })} />
       <div className="card max-w-4xl p-5">
         {tab === 'Business' && <div className="grid gap-3 sm:grid-cols-2"><Field label="Business name"><input className="inp" value={st.business.name} onChange={e => set(x => { x.business.name = e.target.value })} /></Field><Field label="Your name"><input className="inp" value={st.userName} onChange={e => set(x => { x.userName = e.target.value; x.business.owner = e.target.value })} /></Field><Field label="Location"><input className="inp" value={st.business.address} onChange={e => set(x => { x.business.address = e.target.value })} /></Field><Field label="Phone"><input className="inp" value={st.business.phone} onChange={e => set(x => { x.business.phone = e.target.value })} /></Field><Field label="Email"><input className="inp" value={st.business.email} onChange={e => set(x => { x.business.email = e.target.value })} /></Field><Field label="Hours"><input className="inp" value={st.business.hours} onChange={e => set(x => { x.business.hours = e.target.value })} /></Field>
           <Field label="Google Maps link" className="sm:col-span-2"><input className="inp" value={st.business.mapUrl} onChange={e => set(x => { x.business.mapUrl = e.target.value })} placeholder="https://maps.google.com/..." /></Field>
@@ -42,14 +43,15 @@ export default function SettingsPage() {
   )
 }
 function Catalog() {
-  const s = useStore(); const toast = useToast(); const [e, setE] = useState<Pkg | null>(null); const [isNew, setIsNew] = useState(false)
+  const s = useStore(); const toast = useToast(); const [e, setE] = useState<Pkg | null>(null); const [isNew, setIsNew] = useState(false); const [del, setDel] = useState(false)
   const save = () => { update(q => { const n = { ...e!, includes: e!.includes.filter(Boolean) }; if (isNew) q.settings.catalog.push(n); else q.settings.catalog = q.settings.catalog.map(p => p.id === n.id ? n : p) }); toast('Price list saved'); setE(null) }
   return (
     <div><div className="mb-3 flex items-center justify-between gap-2"><p className="text-sm text-slate2">These packages appear on the public Services page and in the quote builder.</p><button className="btn btn-primary btn-sm" onClick={() => { setIsNew(true); setE({ id: 'p' + uid(), line: 'research', name: '', desc: '', unit: 'flat', price: 0, includes: [], active: true }) }}><Plus size={14} />Add package</button></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead className="border-b border-line"><tr><th className="th">Package</th><th className="th">Service</th><th className="th text-right">Price</th><th className="th">Show</th><th className="th" /></tr></thead>
         <tbody className="divide-y divide-line">{s.settings.catalog.map(p => <tr key={p.id}><td className="td font-medium">{p.name}</td><td className="td">{LINES.find(l => l.slug === p.line)?.name}</td><td className="td text-right">{money2(p.price)} <span className="text-xs text-slate2">{unitLabel(p.unit)}</span></td><td className="td"><Switch label={`Show ${p.name}`} checked={p.active} onChange={v => update(q => { q.settings.catalog.find(z => z.id === p.id)!.active = v })} /></td><td className="td text-right"><button className="btn btn-ghost btn-sm" onClick={() => { setIsNew(false); setE({ ...p, includes: [...p.includes] }) }}>Edit</button></td></tr>)}</tbody></table></div>
-      {e && <Modal wide title={isNew ? 'Add package' : 'Edit package'} onClose={() => setE(null)} footer={<>{!isNew && <button className="btn btn-ghost mr-auto" onClick={() => { update(q => { q.settings.catalog = q.settings.catalog.filter(p => p.id !== e.id) }); setE(null); toast('Package removed') }}><Trash2 size={14} />Delete</button>}<button className="btn btn-ghost" onClick={() => setE(null)}>Cancel</button><button className="btn btn-primary" disabled={!e.name.trim()} onClick={save}>Save</button></>}>
+      {e && !del && <Modal wide title={isNew ? 'Add package' : 'Edit package'} onClose={() => setE(null)} footer={<>{!isNew && <button className="btn btn-ghost mr-auto" onClick={() => setDel(true)}><Trash2 size={14} />Delete</button>}<button className="btn btn-ghost" onClick={() => setE(null)}>Cancel</button><button className="btn btn-primary" disabled={!e.name.trim()} onClick={save}>Save</button></>}>
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Name" className="sm:col-span-2"><input className="inp" value={e.name} onChange={x => setE({ ...e, name: x.target.value })} /></Field><Field label="Service"><select className="inp" value={e.line} onChange={x => setE({ ...e, line: x.target.value as LineSlug })}>{LINES.map(l => <option key={l.slug} value={l.slug}>{l.name}</option>)}</select></Field><Field label="Billed as"><select className="inp" value={e.unit} onChange={x => setE({ ...e, unit: x.target.value as Pkg['unit'] })}>{['flat', 'hour', 'item', 'session'].map(u => <option key={u} value={u}>{unitLabel(u)}</option>)}</select></Field><Field label="Price ($)"><input type="number" step="any" className="inp" value={e.price} onChange={x => setE({ ...e, price: +x.target.value })} /></Field><Field label="Highlight as most popular"><div className="pt-1.5"><Switch label="Featured" checked={!!e.featured} onChange={v => setE({ ...e, featured: v })} /></div></Field><Field label="Description" className="sm:col-span-2"><textarea rows={2} className="inp" value={e.desc} onChange={x => setE({ ...e, desc: x.target.value })} /></Field><Field label="What is included (one per line)" className="sm:col-span-2"><textarea rows={4} className="inp" value={e.includes.join('\n')} onChange={x => setE({ ...e, includes: x.target.value.split('\n') })} /></Field></div></Modal>}
+      {del && e && <Confirm title="Delete this package?" body="The package is removed from the price list. You can undo this for a few seconds." confirmLabel="Delete package" onClose={() => setDel(false)} onConfirm={() => { const snapshot = structuredClone(e); const at = s.settings.catalog.findIndex(p => p.id === e.id); update(q => { q.settings.catalog = q.settings.catalog.filter(p => p.id !== snapshot.id) }); setE(null); setDel(false); toast('Package removed', { label: 'Undo', fn: () => update(q => { if (!q.settings.catalog.some(p => p.id === snapshot.id)) q.settings.catalog.splice(Math.max(0, at), 0, snapshot) }) }) }} />}
     </div>
   )
 }
@@ -68,7 +70,7 @@ function Backup() {
   const s = useStore(); const toast = useToast(); const fileRef = useRef<HTMLInputElement>(null); const [restore, setRestore] = useState<State | null>(null); const b = s.settings.backup
   const run = () => {
     const ready = [b.primary, b.secondary].filter(d => d.connected); if (!ready.length) { toast('Connect at least one destination first'); return }
-    const size = Math.max(1, Math.round(JSON.stringify(getState()).length / 1024)); const now = new Date().toISOString().slice(0, 19)
+    const size = Math.max(1, Math.round(JSON.stringify(getState()).length / 1024)); const now = new Date().toISOString()
     update(q => { ready.forEach(d => q.backups.unshift({ id: 'b' + uid(), date: now, target: d.target, sizeKb: size, status: 'OK' })); if (b.primary.connected) q.settings.backup.primary.last = now; if (b.secondary.connected) q.settings.backup.secondary.last = now })
     toast(`Backed up to ${ready.map(d => d.target).join(' and ')} (demo)`)
   }
@@ -78,7 +80,7 @@ function Backup() {
       <div className="rounded-lg bg-mist p-3 text-sm">Your client data is backed up to <b>two separate places</b> so one failure never loses a family’s history. <b>Demo mode:</b> connections are simulated; the downloadable backup file is real.</div>
       <div className="grid gap-4 md:grid-cols-2"><Dest k="primary" title="Primary backup" /><Dest k="secondary" title="Second backup" /></div>
       <Row label="Encrypt backups" sub="Backups are encrypted before they leave this device"><Switch label="Encrypt backups" checked={b.encrypt} onChange={v => update(q => { q.settings.backup.encrypt = v })} /></Row>
-      <div className="flex flex-wrap gap-2"><button className="btn btn-primary" onClick={run}><Cloud size={15} />Back up now (both)</button><button className="btn btn-ghost" onClick={() => { download(`sister-family-history-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(getState()), 'application/json'); toast('Backup file downloaded') }}><Download size={15} />Download backup file</button><button className="btn btn-ghost" onClick={() => fileRef.current?.click()}><Upload size={15} />Restore from file</button><input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" aria-label="Restore backup file" onChange={e => { onFile(e.target.files?.[0]); e.target.value = '' }} /></div>
+      <div className="flex flex-wrap gap-2"><button className="btn btn-primary" onClick={run}><Cloud size={15} />Back up now (both)</button><button className="btn btn-ghost" onClick={() => { download(`sister-family-history-backup-${localISODate()}.json`, JSON.stringify(getState()), 'application/json'); toast('Backup file downloaded') }}><Download size={15} />Download backup file</button><button className="btn btn-ghost" onClick={() => fileRef.current?.click()}><Upload size={15} />Restore from file</button><input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" aria-label="Restore backup file" onChange={e => { onFile(e.target.files?.[0]); e.target.value = '' }} /></div>
       <div><h3 className="mb-2 font-semibold">Backup history</h3><div className="overflow-x-auto"><table className="w-full min-w-[420px] text-sm"><thead className="border-b border-line"><tr><th className="th">When</th><th className="th">Destination</th><th className="th">Size</th><th className="th">Result</th></tr></thead><tbody className="divide-y divide-line">{s.backups.slice(0, 8).map(r => <tr key={r.id}><td className="td">{stamp(r.date)}</td><td className="td">{r.target}</td><td className="td">{r.sizeKb} KB</td><td className="td"><Badge tone="green">{r.status}</Badge></td></tr>)}</tbody></table></div></div>
       {restore && <Confirm title="Restore from this backup?" body={`This replaces everything in the demo with the backup (${restore.contacts.length} clients, ${restore.projects.length} projects). Uploaded file contents are not part of the backup file.`} confirmLabel="Restore" onClose={() => setRestore(null)} onConfirm={() => { replaceState(restore); toast('Backup restored') }} />}
     </div>
@@ -90,7 +92,9 @@ function Integrations() {
   const setG = (fn: (x: typeof g) => void) => update(q => fn(q.settings.google))
   const setB = (fn: (x: typeof b) => void) => update(q => fn(q.settings.business))
   const [connect, setConnect] = useState(false)
-  const doConnect = () => { setG(x => { x.connected = true; x.connectedAt = new Date().toISOString() }); setConnect(false); toast('Google Business Profile connected (demo)') }
+  const [draft, setDraft] = useState({ placeId: '', profileUrl: '' })
+  const openConnect = () => { setDraft({ placeId: g.placeId, profileUrl: g.profileUrl }); setConnect(true) }
+  const doConnect = () => { setG(x => { x.connected = true; x.connectedAt = new Date().toISOString(); x.placeId = draft.placeId; x.profileUrl = draft.profileUrl }); setConnect(false); toast('Google Business Profile connected (demo)') }
   const refresh = () => { setG(x => { x.lastRefresh = new Date().toISOString() }); toast('Reviews refreshed (demo). Sample reviews are shown until a live Google profile is connected.') }
   const avg = s.reviews.length ? (s.reviews.reduce((a, r) => a + r.rating, 0) / s.reviews.length) : 0
   return (
@@ -103,7 +107,7 @@ function Integrations() {
           <Field label="Google profile URL"><input className="inp" value={g.profileUrl} onChange={e => setG(x => { x.profileUrl = e.target.value })} placeholder="https://maps.google.com/…" /></Field>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {g.connected ? <button className="btn btn-ghost" onClick={() => { setG(x => { x.connected = false; x.connectedAt = undefined }); toast('Disconnected') }}>Disconnect</button> : <button className="btn btn-primary" onClick={() => setConnect(true)}>Connect Google</button>}
+          {g.connected ? <button className="btn btn-ghost" onClick={() => { setG(x => { x.connected = false; x.connectedAt = undefined }); toast('Disconnected') }}>Disconnect</button> : <button className="btn btn-primary" onClick={openConnect}>Connect Google</button>}
           <button className="btn btn-ghost" onClick={refresh}><RefreshCw size={14} />Refresh reviews</button>
         </div>
         {g.lastRefresh && <p className="mt-2 text-xs text-slate2">Last refreshed {new Date(g.lastRefresh).toLocaleString()}</p>}
@@ -133,7 +137,7 @@ function Integrations() {
       </div>
       {connect && <Modal title="Connect Google Business Profile" onClose={() => setConnect(false)} footer={<><button className="btn btn-ghost" onClick={() => setConnect(false)}>Cancel</button><button className="btn btn-primary" onClick={doConnect}>Connect (demo)</button></>}>
         <p className="text-sm">In production this would sign you into Google and request access to your Business Profile. In this demo, connecting marks the integration as connected and keeps the sample reviews on the site until a real Place ID and profile URL are saved.</p>
-        <div className="mt-3 grid gap-3"><Field label="Place ID"><input className="inp" value={g.placeId} onChange={e => setG(x => { x.placeId = e.target.value })} /></Field><Field label="Profile URL"><input className="inp" value={g.profileUrl} onChange={e => setG(x => { x.profileUrl = e.target.value })} /></Field></div>
+        <div className="mt-3 grid gap-3"><Field label="Place ID"><input className="inp" value={draft.placeId} onChange={e => setDraft(d => ({ ...d, placeId: e.target.value }))} /></Field><Field label="Profile URL"><input className="inp" value={draft.profileUrl} onChange={e => setDraft(d => ({ ...d, profileUrl: e.target.value }))} /></Field></div>
       </Modal>}
     </div>
   )

@@ -7,7 +7,7 @@ export type Stage = (typeof STAGES)[number]
 export const RESEARCH_STAGES = ['Intake & agreement', 'Research plan', 'Records search', 'Analysis & evidence review', 'Report writing', 'Delivered'] as const
 export type ResearchStage = (typeof RESEARCH_STAGES)[number]
 
-export type Contact = { id: string; name: string; email: string; phone: string; city: string; relation: string; source: string; notes: string; newsletter?: boolean; createdAt: string }
+export type Contact = { id: string; name: string; email: string; phone: string; city: string; relation: string; source: string; notes: string; newsletter?: boolean; createdAt: string; archived?: boolean }
 export type Lead = { id: string; contactId: string; title: string; line: LineSlug; value: number; stage: Stage; source: string; notes: string; createdAt: string; quoteId?: string }
 export type QItem = { id: string; pkgId?: string; desc: string; qty: number; unit: Unit; price: number }
 export type Quote = {
@@ -38,6 +38,8 @@ export type Person = {
   religion: string; occupation: string; military: string; immigration: string; naturalization: string; residences: string; notes: string
 }
 export type Intake = {
+  draftAdd?: { person: Person; rel: string }
+
   id: string; contactId: string; projectId?: string; status: 'Not started' | 'In progress' | 'Submitted'; step: number
   createdAt: string; updatedAt: string; submittedAt?: string; answers: Record<string, any>; persons: Person[]
 }
@@ -53,8 +55,9 @@ export type Settings = {
   business: { name: string; owner: string; email: string; phone: string; address: string; hours: string; mapUrl: string }
   google: GoogleSettings
   catalog: Pkg[]
-  quote: { prefix: string; validDays: number; depositPct: number; terms: string; hourly: number }
-  invoice: { prefix: string; terms: number; footer: string }
+  quote: { prefix: string; validDays: number; depositPct: number; terms: string; hourly: number; seq?: number }
+  invoice: { prefix: string; terms: number; footer: string; seq?: number }
+  projectSeq?: number
   payments: { provider: 'Stripe' | 'Square' | 'ACH only'; mode: 'Demo' | 'Live'; publishableKey: string; acceptCard: boolean; acceptAch: boolean; connected: boolean }
   portal: { enabled: boolean; showInvoices: boolean; showFiles: boolean; showTree: boolean }
   notify: { newInquiry: boolean; intakeSubmitted: boolean; quoteAccepted: boolean; invoicePaid: boolean }

@@ -34,9 +34,11 @@ export default function Book() {
   const taken = s.consultations.filter(c => c.status === 'Scheduled' && c.date === date).map(c => c.time)
   const submit = (e: React.FormEvent) => {
     e.preventDefault(); setErr('')
+    if (!f.name.trim()) { setErr('Please enter your name.'); return }
+    if (!f.email.trim()) { setErr('Please enter your email.'); return }
     if (!time) { setErr('Please choose a time.'); return }
     let r: ReturnType<typeof bookConsultation> | undefined
-    update(q => { r = bookConsultation(q, { name: f.name, email: f.email, phone: f.phone, notes: f.notes, type: typ.name, date, time, duration: typ.minutes, line: typ.line }) })
+    update(q => { r = bookConsultation(q, { name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), notes: f.notes, type: typ.name, date, time, duration: typ.minutes, line: typ.line }) })
     if (r && 'error' in r && r.error) { setErr(r.error); return }
     setDone({ date, time, type: typ.name, id: (r && 'consultationId' in r && r.consultationId) ? r.consultationId : '' })
     toast('Consultation booked')

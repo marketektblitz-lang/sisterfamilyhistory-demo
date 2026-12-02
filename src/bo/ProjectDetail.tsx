@@ -11,7 +11,7 @@ import { FamilyTimeline, GenerationList, Pedigree } from '../components/Pedigree
 import { RequestReview } from '../components/Reviews'
 import { ReportCard } from './Report'
 import { STEPS, stepProgress } from '../forms/schema'
-import { hoursUsed, invStatus, invTotal, logActivity } from '../lib/calc'
+import { clientLabel, hoursPct, hoursUsed, invStatus, invTotal, logActivity } from '../lib/calc'
 import { makeDeliverable } from '../lib/export'
 import { download, fmtDate, fmtShort, money, today, uid, addDays } from '../lib/util'
 import { gedcom, personEvents, personFull, shortSlot, filled, bySlot } from '../lib/genea'
@@ -27,15 +27,15 @@ export default function ProjectDetail() {
   const p = s.projects.find(x => x.id === id); const [link, setLink] = useState(false); const [del, setDel] = useState(false)
   if (!p) return <div className="card p-8 text-center"><p>Project not found.</p><Link to="/app/projects" className="btn btn-dark mt-3">Back to projects</Link></div>
   const tab = (TABS.includes(sp.get('tab') as Tab) ? sp.get('tab') : 'Overview') as Tab
-  const c = s.contacts.find(x => x.id === p.contactId)!; const mut = (fn: (x: Project) => void) => update(q => fn(q.projects.find(z => z.id === p.id)!))
+  const c = s.contacts.find(x => x.id === p.contactId); const cName = clientLabel(s, p.contactId); const mut = (fn: (x: Project) => void) => update(q => fn(q.projects.find(z => z.id === p.id)!))
   return (
     <div>
       <PageHeader title={p.name} sub={`${p.code} · ${LINE_NAME[p.line]} · `} actions={<><Link to={`/app/reports/${p.id}`} className="btn btn-ghost">Open report</Link>{p.status === 'Completed' && <RequestReviewBtn contactId={p.contactId} projectId={p.id} />}<button className="btn btn-ghost" onClick={() => setLink(true)}><ExternalLink size={15} />Client page link</button><button className="btn btn-ghost" onClick={() => setDel(true)}><Trash2 size={15} />Delete</button></>} />
-      <div className="-mt-3 mb-3 text-sm text-slate2">Client: <Link className="font-semibold text-brand-dk underline" to={`/app/clients/${c.id}`}>{c.name}</Link> · due {fmtDate(p.due)}</div>
+      <div className="-mt-3 mb-3 text-sm text-slate2">Client: {c && !c.archived ? <Link className="font-semibold text-brand-dk underline" to={`/app/clients/${c.id}`}>{c.name}</Link> : <span>{cName}</span>} · due {fmtDate(p.due)}</div>
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <Field label="Project status"><select className="inp" value={p.status} onChange={e => { mut(x => { x.status = e.target.value as Project['status'] }); update(q => logActivity(q, 'project', p.id, `Status set to ${e.target.value}.`)); toast('Status updated') }}>{['Active', 'On hold', 'Completed'].map(x => <option key={x}>{x}</option>)}</select></Field>
         <Field label="Research status"><select className="inp" value={p.stage} onChange={e => { mut(x => { x.stage = e.target.value as Project['stage'] }); update(q => logActivity(q, 'project', p.id, `Research status: ${e.target.value}.`)); toast('Research status updated') }}>{RESEARCH_STAGES.map(x => <option key={x}>{x}</option>)}</select></Field>
-        <div><span className="lbl">Hours used</span><div className="mt-2.5"><Progress pct={hoursUsed(p) / p.hoursAuthorized * 100} /><div className="mt-1 text-xs text-slate2">{hoursUsed(p).toFixed(1)} of {p.hoursAuthorized} authorized · fee {money(p.budget)}</div></div></div>
+        <div><span className="lbl">Hours used</span><div className="mt-2.5"><Progress pct={hoursPct(p)} /><div className="mt-1 text-xs text-slate2">{hoursUsed(p).toFixed(1)} of {p.hoursAuthorized} authorized · fee {money(p.budget)}</div></div></div>
       </div>
       <Tabs tabs={TABS} value={tab} onChange={t => setSp({ tab: t })} />
       {tab === 'Overview' && <Overview p={p} mut={mut} />}

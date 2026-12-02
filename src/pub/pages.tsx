@@ -162,7 +162,8 @@ export function Contact() {
   const pkg = s.settings.catalog.find(p => p.id === sp.get('pkg'))
   const [f, setF] = useState({ name: '', email: '', phone: '', topic: sp.get('topic') === 'quote' ? 'Get a quote' : TOPICS[1], message: pkg ? `I would like a quote for: ${pkg.name}.` : '' })
   const [res, setRes] = useState<{ intakeId: string } | null>(null)
-  const submit = (e: React.FormEvent) => { e.preventDefault(); let r = { intakeId: '' }; update(q => { const x = addInquiry(q, { name: f.name, email: f.email, phone: f.phone, message: f.message || '(no message)', topic: f.topic, source: 'Website contact form', line: pkg?.line }); r = { intakeId: x.intakeId }
+  const [err, setErr] = useState('')
+  const submit = (e: React.FormEvent) => { e.preventDefault(); setErr(''); if (!f.name.trim()) { setErr('Please enter your name.'); return } if (!f.email.trim()) { setErr('Please enter your email.'); return } let r = { intakeId: '' }; update(q => { const x = addInquiry(q, { name: f.name.trim(), email: f.email.trim(), phone: f.phone.trim(), message: f.message || '(no message)', topic: f.topic, source: 'Website contact form', line: pkg?.line }); r = { intakeId: x.intakeId }
     if (/testimonial/i.test(f.topic)) { const l = q.leads[0]; l.stage = 'Lost'; l.title = 'Testimonial from website'; logActivity(q, 'contact', x.contactId, 'Testimonial received: ' + f.message.slice(0, 100), 'note', 'Website') } }); setRes(r) }
   return (
     <div><PageHead title="Contact" sub="Ready to explore your family’s past? Whether you’re starting your genealogical journey, need research assistance, or seeking mediation support, we’re here to help." />
@@ -178,7 +179,7 @@ export function Contact() {
               <div className="mt-5 flex flex-wrap justify-center gap-2"><Link to={`/intake/${res.intakeId}`} className="btn btn-primary">Share what I know</Link><button className="btn btn-ghost" onClick={() => { setRes(null); setF({ ...f, message: '' }) }}>Send another message</button></div></div>
           ) : (
             <form onSubmit={submit} className="card space-y-4 p-5 sm:p-6"><h2 className="font-serif text-2xl font-semibold">Message Us</h2>
-              <div className="grid gap-4 sm:grid-cols-2"><Field label="Name"><input required className="inp" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></Field><Field label="Email"><input required type="email" className="inp" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} /></Field>
+              <div className="grid gap-4 sm:grid-cols-2"><Field label="Name"><input required className="inp" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />{err && <span className="mt-1 block text-xs text-red-600">{err}</span>}</Field><Field label="Email"><input required type="email" className="inp" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} /></Field>
                 <Field label="Phone (optional)"><input type="tel" className="inp" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} /></Field><Field label="What can I help with?"><select className="inp" value={f.topic} onChange={e => setF({ ...f, topic: e.target.value })}>{TOPICS.map(t => <option key={t}>{t}</option>)}</select></Field></div>
               <Field label="Comment or message"><textarea rows={5} className="inp" value={f.message} onChange={e => setF({ ...f, message: e.target.value })} placeholder="Who are you curious about? What would you like to learn?" /></Field>
               <button className="btn btn-primary w-full py-3 text-base">Send Message</button><p className="text-center text-xs text-slate2">Your message goes straight to Alice’s client list. Demo only: no email is sent.</p></form>)}

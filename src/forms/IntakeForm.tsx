@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, UserPlus, CheckCircle2, Paperclip } from 'lucide-react'
 import { useStore, update } from '../lib/store'
 import { emptyPerson, type Intake, type Person } from '../lib/types'
@@ -8,11 +8,12 @@ import { Files } from './Files'
 import { Badge, Field, Progress, useToast } from '../components/ui'
 import { Pedigree } from '../components/Pedigree'
 import { personFull, shortSlot, slotLabel, lifeSpan, filled } from '../lib/genea'
-import { cx, uid } from '../lib/util'
-import { submitIntake } from '../lib/actions'
+import { cx, fmtDateTime, uid } from '../lib/util'
+import { submitIntake, syncIntakeClient, purgeOrphanFiles } from '../lib/actions'
+import { intakeFiles } from '../lib/calc'
 
 const touch = (x: Intake) => { x.updatedAt = new Date().toISOString(); if (x.status === 'Not started') x.status = 'In progress' }
-export const patchIntake = (id: string, fn: (x: Intake) => void) => update(q => { const x = q.intakes.find(z => z.id === id); if (x) { fn(x); touch(x) } })
+export const patchIntake = (id: string, fn: (x: Intake) => void) => update(q => { const x = q.intakes.find(z => z.id === id); if (x) { fn(x); touch(x); syncIntakeClient(q, x); purgeOrphanFiles(q, id) } })
 const PATERNAL = [2, 4, 5, 8, 9, 10, 11], MATERNAL = [3, 6, 7, 12, 13, 14, 15]
 
 function Ctl({ f, v, on }: { f: { type?: string; opts?: string[]; ph?: string; label: string; k?: string }; v: any; on: (v: any) => void }) {
@@ -84,31 +85,35 @@ function PersonCard({ p, label, intake, by, open: o0, onRemove }: { p: Person; l
 
 export function AddPerson({ intake, by, onDone, defaultSlot }: { intake: Intake; by: string; onDone: () => void; defaultSlot?: number }) {
   const toast = useToast(); const s = useStore()
-  const [p, setP] = useState<Person>(() => emptyPerson({ slot: defaultSlot }))
-  const [rel, setRel] = useState<string>(defaultSlot ? String(defaultSlot) : 'other:Other relative')
+  const [p, setP] = useState<Person>(() => intake.draftAdd?.person || emptyPerson({ slot: defaultSlot }))
+  const [rel, setRel] = useState<string>(() => intake.draftAdd?.rel || (defaultSlot ? String(defaultSlot) : 'other:Other relative'))
   const [added, setAdded] = useState<string | null>(null)
   const opts = useMemo(() => [...Array.from({ length: 30 }, (_, i) => i + 2).map(n => [String(n), slotLabel(n)]), ['spouse:Spouse', 'Spouse'], ['child:Child', 'Child'], ['sibling:Sibling', 'Brother or sister'], ['other:Aunt or uncle', 'Aunt or uncle'], ['other:Cousin', 'Cousin'], ['other:Other relative', 'Other relative'], ['other:Friend or associate', 'Friend or neighbor']], [])
-  const cancel = () => { update(q => { q.files = q.files.filter(f => f.personId !== p.id) }); onDone() }
+  const persist = (person: Person, r: string) => patchIntake(intake.id, x => { x.draftAdd = { person, rel: r } })
+  useEffect(() => { if (!intake.draftAdd) persist(p, rel) }, [])
+  const setField = (k: string, v: string) => setP(o => { const next = { ...o, [k]: v }; persist(next, rel); return next })
+  const setRelAndDraft = (r: string) => { setRel(r); persist(p, r) }
+  const cancel = () => { update(q => { const x = q.intakes.find(z => z.id === intake.id); if (x) x.draftAdd = undefined; q.files = q.files.filter(f => f.personId !== p.id) }); onDone() }
   const save = () => {
     const slot = /^\d+$/.test(rel) ? +rel : undefined; const [role, relation] = slot ? ['ancestor', shortSlot(slot)] : rel.split(':')
     const taken = slot ? intake.persons.find(x => x.slot === slot && filled(x)) : undefined
     const np: Person = { ...p, slot: taken ? undefined : slot, role: (taken ? 'other' : role) as Person['role'], relation: taken ? `Alternate ${shortSlot(slot!).toLowerCase()}` : relation }
-    patchIntake(intake.id, x => { if (slot && !taken) x.persons = x.persons.filter(z => !(z.slot === slot && !filled(z))); x.persons.push(np) })
+    patchIntake(intake.id, x => { if (slot && !taken) x.persons = x.persons.filter(z => !(z.slot === slot && !filled(z))); x.persons.push(np); x.draftAdd = undefined })
     update(q => { q.files.filter(f => f.personId === p.id).forEach(f => { f.contactId = intake.contactId }) })
     setAdded(personFull(np) || 'this person'); toast('Person added')
   }
   if (added) return (
     <div className="card p-6 text-center"><CheckCircle2 className="mx-auto text-emerald-600" size={44} /><h3 className="mt-3 font-serif text-xl font-semibold">Added {added}</h3>
       <p className="mt-1 text-sm text-slate2">They now appear in the family tree and on your project record.</p>
-      <div className="mt-4 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={() => { setP(emptyPerson()); setRel('other:Other relative'); setAdded(null) }}><UserPlus size={15} />Add another person</button><button className="btn btn-ghost" onClick={onDone}>Back to the questionnaire</button></div></div>
+      <div className="mt-4 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={() => { const np = emptyPerson(); setP(np); setRel('other:Other relative'); persist(np, 'other:Other relative'); setAdded(null) }}><UserPlus size={15} />Add another person</button><button className="btn btn-ghost" onClick={onDone}>Back to the questionnaire</button></div></div>
   )
   void s
   return (
     <div className="card p-4 sm:p-5">
       <h3 className="font-serif text-xl font-semibold">Add another person</h3>
       <p className="mb-4 mt-1 text-sm text-slate2">Add an ancestor, relative or associate. Every field is optional.</p>
-      <Field label="How are they related to the person being researched?" className="mb-4"><select className="inp" value={rel} onChange={e => { setRel(e.target.value) }}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
-      <PersonFields p={p} set={(k, v) => setP(o => ({ ...o, [k]: v }))} intakeId={intake.id} by={by} />
+      <Field label="How are they related to the person being researched?" className="mb-4"><select className="inp" value={rel} onChange={e => setRelAndDraft(e.target.value)}>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+      <PersonFields p={p} set={setField} intakeId={intake.id} by={by} />
       <div className="mt-5 flex flex-wrap gap-2"><button type="button" className="btn btn-primary" onClick={save}>Add this person</button><button type="button" className="btn btn-ghost" onClick={cancel}>Cancel</button></div>
     </div>
   )
@@ -116,9 +121,17 @@ export function AddPerson({ intake, by, onDone, defaultSlot }: { intake: Intake;
 
 export function IntakeForm({ intakeId, by = 'Client', staff }: { intakeId: string; by?: string; staff?: boolean }) {
   const s = useStore(); const toast = useToast(); const intake = s.intakes.find(i => i.id === intakeId)
-  const [adding, setAdding] = useState<number | boolean>(false); const [done, setDone] = useState(false)
-  const step = Math.min(intake?.step ?? 0, STEPS.length - 1)
-  const go = (n: number) => { update(q => { const x = q.intakes.find(z => z.id === intakeId); if (x) x.step = n }); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const [sp, setSp] = useSearchParams()
+  const [adding, setAdding] = useState<number | boolean>(() => !!intake?.draftAdd); const [done, setDone] = useState(false)
+  const raw = sp.get('step'); const parsed = raw != null && raw !== '' && Number.isFinite(+raw) ? +raw : NaN
+  const step = Math.min(Number.isFinite(parsed) ? Math.max(0, parsed) : (intake?.step ?? 0), STEPS.length - 1)
+  useEffect(() => { if (intake?.draftAdd) setAdding(true) }, [intake?.id, !!intake?.draftAdd])
+  useEffect(() => {
+    if (!intake) return
+    if (raw == null) { setSp({ step: String(intake.step || 0) }, { replace: true }); return }
+    if (intake.step !== step) update(q => { const x = q.intakes.find(z => z.id === intakeId); if (x) x.step = step })
+  }, [step, raw, intakeId])
+  const go = (n: number) => { const t = Math.min(Math.max(0, n), STEPS.length - 1); update(q => { const x = q.intakes.find(z => z.id === intakeId); if (x) x.step = t }); setSp({ step: String(t) }); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   // make sure position cards exist for the visible step
   useEffect(() => {
     if (!intake) return
@@ -130,8 +143,8 @@ export function IntakeForm({ intakeId, by = 'Client', staff }: { intakeId: strin
   const S = STEPS[step]; const pct = stepProgress(intake.answers, intake.persons)
   const slotsFor = (a: number[]) => a.map(n => intake.persons.find(p => p.slot === n)).filter(Boolean) as Person[]
   const submit = () => { update(q => submitIntake(q, intakeId, by)); setDone(true); window.scrollTo({ top: 0 }) }
-  const nFiles = s.files.filter(f => f.intakeId === intakeId).length
-  const savedAt = new Date(intake.updatedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  const nFiles = intakeFiles(s, intakeId).length
+  const savedAt = fmtDateTime(intake.updatedAt)
 
   if (done) return (
     <div className="card mx-auto max-w-xl p-8 text-center"><CheckCircle2 className="mx-auto text-emerald-600" size={52} />

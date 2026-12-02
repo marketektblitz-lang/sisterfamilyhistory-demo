@@ -18,17 +18,19 @@ export function Modal({ title, onClose, children, wide, footer }: { title: strin
   )
 }
 
-type Toast = { id: number; msg: string }
-const ToastCtx = createContext<(m: string) => void>(() => {})
+type ToastAction = { label: string; fn: () => void }
+type Toast = { id: number; msg: string; action?: ToastAction }
+type ToastFn = (m: string, action?: ToastAction) => void
+const ToastCtx = createContext<ToastFn>(() => {})
 export const useToast = () => useContext(ToastCtx)
 export function ToastHost({ children }: { children: ReactNode }) {
   const [list, setList] = useState<Toast[]>([])
-  const push = useCallback((msg: string) => { const id = Date.now() + Math.random(); setList(l => [...l, { id, msg }]); setTimeout(() => setList(l => l.filter(x => x.id !== id)), 3500) }, [])
+  const push = useCallback<ToastFn>((msg, action) => { const id = Date.now() + Math.random(); setList(l => [...l, { id, msg, action }]); setTimeout(() => setList(l => l.filter(x => x.id !== id)), action ? 8000 : 3500) }, [])
   return (
     <ToastCtx.Provider value={push}>
       {children}
       <div className="pointer-events-none fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 flex-col gap-2" aria-live="polite">
-        {list.map(t => <div key={t.id} className="pointer-events-auto flex items-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm text-white shadow-lg"><Check size={15} className="text-brand" />{t.msg}</div>)}
+        {list.map(t => <div key={t.id} className="pointer-events-auto flex items-center gap-3 rounded-lg bg-ink px-4 py-2.5 text-sm text-white shadow-lg"><Check size={15} className="text-brand" /><span>{t.msg}</span>{t.action && <button className="font-semibold underline" onClick={() => { t.action!.fn(); setList(l => l.filter(x => x.id !== t.id)) }}>{t.action.label}</button>}</div>)}
       </div>
     </ToastCtx.Provider>
   )
@@ -64,7 +66,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: readon
   )
 }
 export const Progress = ({ pct, tone = 'brand' }: { pct: number; tone?: 'brand' | 'dark' | 'red' | 'amber' }) => (
-  <div className="h-2 w-full overflow-hidden rounded-full bg-line"><div className={cx('h-full rounded-full', tone === 'brand' ? 'bg-brand' : tone === 'dark' ? 'bg-ink' : tone === 'red' ? 'bg-red-500' : 'bg-amber-500')} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} /></div>
+  <div className="h-2 w-full overflow-hidden rounded-full bg-line"><div className={cx('h-full rounded-full', tone === 'brand' ? 'bg-brand' : tone === 'dark' ? 'bg-ink' : tone === 'red' ? 'bg-red-500' : 'bg-amber-500')} style={{ width: `${Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0}%` }} /></div>
 )
 export const Stat = ({ label, value, sub, onClick }: { label: string; value: ReactNode; sub?: ReactNode; onClick?: () => void }) => (
   <button onClick={onClick} className="card p-4 text-left transition hover:border-brand/60 hover:shadow-sm"><div className="text-xs font-medium uppercase tracking-wide text-slate2">{label}</div><div className="mt-1 font-serif text-2xl font-semibold">{value}</div>{sub && <div className="mt-0.5 text-xs text-slate2">{sub}</div>}</button>

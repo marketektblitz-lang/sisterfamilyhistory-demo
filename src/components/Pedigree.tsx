@@ -89,6 +89,7 @@ export function Pedigree({ intake, onAdd, onSelect, max }: { intake: Intake; onA
 }
 
 export function PersonDetail({ person, onClose, footer }: { person: Person; onClose: () => void; footer?: ReactNode }) {
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f) }, [onClose])
   const ev = personEvents(person)
   const rows: [string, string][] = [
     ['Also known as', [person.maiden && person.maiden !== person.surname ? `née ${person.maiden}` : '', person.aliases].filter(Boolean).join(' · ')],

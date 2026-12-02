@@ -1,6 +1,7 @@
 import type { Intake, Project, State } from './types'
 import { personFull } from './genea'
 import { fmtDate } from './util'
+import { clientLabel } from './calc'
 
 export type ReportSection = { heading: string; body: string[] }
 export type BuiltReport = {
@@ -20,7 +21,7 @@ export function buildReport(s: State, p: Project): BuiltReport {
   const c = s.contacts.find(x => x.id === p.contactId)
   const preparedBy = `${s.settings.business.owner}, ${s.settings.business.name}`
   const date = p.status === 'Completed' && p.due ? fmtDate(p.due) : fmtDate()
-  if (p.id === 'p4') return callowayReport(p, c?.name || 'Owen Calloway', preparedBy, date)
+  if (p.id === 'p4') return callowayReport(p, c?.archived ? clientLabel(s, p.contactId) : (c?.name || 'Owen Calloway'), preparedBy, date)
   const q = p.objectives[0]?.text || p.summary
   const findings = p.log.filter(l => l.result === 'Positive').map(l => ({
     heading: l.person || 'Finding',
@@ -29,7 +30,7 @@ export function buildReport(s: State, p: Project): BuiltReport {
   }))
   if (findings.length === 0) findings.push({ heading: 'Work in progress', body: p.summary || 'Findings will appear here as research is logged.', citation: '' })
   return {
-    projectId: p.id, title: p.name, subtitle: 'Genealogical research report', preparedFor: c?.name || 'Client', preparedBy, date,
+    projectId: p.id, title: p.name, subtitle: 'Genealogical research report', preparedFor: clientLabel(s, p.contactId), preparedBy, date,
     confidential: 'This report is prepared for the client named above and is confidential. It is a sample assembled from the project record in this demo.',
     summary: [
       `Research question: ${q}`,

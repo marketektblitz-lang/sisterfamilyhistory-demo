@@ -1,16 +1,20 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Download, Printer } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { buildReport, reportHtml } from '../lib/report'
-import { Pedigree } from '../components/Pedigree'
+import { Pedigree, PersonDetail } from '../components/Pedigree'
+import type { Person } from '../lib/types'
+import { clientLabel } from '../lib/calc'
 import { Badge } from '../components/ui'
 import { download, fmtDate, fmtShort } from '../lib/util'
 
 export default function ReportViewer() {
   const { id } = useParams(); const s = useStore()
   const p = s.projects.find(x => x.id === id)
+  const [sel, setSel] = useState<Person | null>(null)
   if (!p) return <div className="card p-8 text-center"><p>Project not found.</p><Link to="/app/projects" className="btn btn-dark mt-3">Back to projects</Link></div>
-  const c = s.contacts.find(x => x.id === p.contactId)
+  const cName = clientLabel(s, p.contactId)
   const intake = s.intakes.find(x => x.id === p.intakeId)
   const r = buildReport(s, p)
   const print = () => window.print()
@@ -20,7 +24,7 @@ export default function ReportViewer() {
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
         <div><Link to={`/app/projects/${p.id}?tab=Deliverables`} className="text-sm font-semibold text-brand-dk underline">← Back to project</Link>
           <h1 className="font-serif text-2xl font-semibold">Research report preview</h1>
-          <p className="text-sm text-slate2">{c?.name} · {p.code} · {p.status === 'Completed' ? 'Completed sample' : 'Assembled from the project record'}</p></div>
+          <p className="text-sm text-slate2">{cName} · {p.code} · {p.status === 'Completed' ? 'Completed sample' : 'Assembled from the project record'}</p></div>
         <div className="flex flex-wrap gap-2"><button className="btn btn-ghost" onClick={save}><Download size={15} />Download</button><button className="btn btn-primary" onClick={print}><Printer size={15} />Print</button></div>
       </div>
       <article className="report-sheet mx-auto max-w-3xl space-y-8 rounded-sm border border-line bg-white p-6 shadow-sm sm:p-10">
@@ -37,7 +41,7 @@ export default function ReportViewer() {
         </section>
         {intake && <section>
           <h2 className="mb-3 font-serif text-2xl font-semibold">Pedigree</h2>
-          <Pedigree intake={intake} />
+          <Pedigree intake={intake} onSelect={setSel} />
         </section>}
         <section>
           <h2 className="font-serif text-2xl font-semibold">Findings</h2>
@@ -65,6 +69,7 @@ export default function ReportViewer() {
         </section>
         <footer className="border-t border-line pt-4 text-center text-xs text-slate2">© {new Date().getFullYear()} Sister Family History · Demo report · {fmtDate()}</footer>
       </article>
+      {sel && <PersonDetail person={sel} onClose={() => setSel(null)} />}
     </div>
   )
 }

@@ -16,3 +16,6 @@ export function download(name: string, text: string | Blob, mime = 'text/plain')
   const b = text instanceof Blob ? text : new Blob([text], { type: mime }); const u = URL.createObjectURL(b); const a = document.createElement('a')
   a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 500)
 }
+
+export const telHref = (p: string) => 'tel:' + p.replace(/\D/g, '')
+export const isHttp = (s?: string) => !!s && /^https?:\/\//i.test(s)

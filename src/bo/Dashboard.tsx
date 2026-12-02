@@ -4,6 +4,7 @@ import { Badge, PageHeader, Stat, statusTone, useToast } from '../components/ui'
 import { hoursUsed, invStatus, invTotal, quoteTotal } from '../lib/calc'
 import { convertQuote } from '../lib/actions'
 import { fmtDate, fmtShort, money, today } from '../lib/util'
+import { ReportCard } from './Report'
 
 export default function Dashboard() {
   const s = useStore(); const nav = useNavigate(); const toast = useToast()
@@ -28,6 +29,11 @@ export default function Dashboard() {
           <div className="card p-4"><h2 className="mb-2 font-serif text-lg font-semibold">Active projects</h2>{active.map(p => { const c = s.contacts.find(x => x.id === p.contactId); return <Link key={p.id} to={`/app/projects/${p.id}`} className="flex items-center justify-between gap-2 border-t border-line py-2.5 text-sm first:border-0 hover:bg-mist"><div><b>{p.name}</b><div className="text-xs text-slate2">{c?.name} · due {fmtShort(p.due)}</div></div><Badge tone="brand">{p.stage}</Badge></Link> })}</div>
         </div>
         <div className="space-y-4">
+          <div className="card p-4"><h2 className="mb-2 flex items-center justify-between font-serif text-lg font-semibold">Upcoming consultations<Link to="/app/consultations" className="text-sm font-semibold text-brand-dk no-underline">Calendar</Link></h2>
+            {s.consultations.filter(c => c.status === 'Scheduled' && c.date >= today()).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 4).map(c => { const cl = s.contacts.find(x => x.id === c.contactId); return <Link key={c.id} to="/app/consultations" className="block border-t border-line py-2 text-sm first:border-0 hover:bg-mist"><div className="font-medium">{cl?.name} · {c.type}</div><div className="text-xs text-slate2">{fmtDate(c.date)} · {c.time} PT</div></Link> })}
+            {s.consultations.filter(c => c.status === 'Scheduled' && c.date >= today()).length === 0 && <p className="text-sm text-slate2">No upcoming consultations.</p>}
+          </div>
+          {s.projects.some(p => p.id === 'p4') && <ReportCard projectId="p4" />}
           <div className="card p-4"><h2 className="mb-2 font-serif text-lg font-semibold">Upcoming tasks</h2>{tasks.map(t => <Link key={t.id} to={`/app/projects/${t.p.id}`} className="block border-t border-line py-2 text-sm first:border-0 hover:bg-mist"><div>{t.title}</div><div className={`text-xs ${t.due < today() ? 'text-red-600' : 'text-slate2'}`}>{t.p.code} · {fmtShort(t.due)}</div></Link>)}</div>
           <div className="card p-4"><h2 className="mb-2 font-serif text-lg font-semibold">Recent activity</h2><ul className="space-y-2.5">{s.activity.slice(0, 6).map(a => <li key={a.id} className="text-sm"><div className="line-clamp-2">{a.text}</div><div className="text-xs text-slate2">{a.by} · {fmtDate(a.date)}</div></li>)}</ul></div>
           <div className="card p-4 text-sm"><h2 className="mb-2 font-serif text-lg font-semibold">Pipeline</h2>{['New inquiry', 'Consultation booked', 'Quote sent', 'Accepted'].map(st => <div key={st} className="flex items-center justify-between py-1"><Badge tone={statusTone(st)}>{st}</Badge><span>{s.leads.filter(l => l.stage === st).length}</span></div>)}</div>

@@ -9,6 +9,9 @@ import { money, money2 } from '../lib/util'
 import { Field } from '../components/ui'
 import { addInquiry } from '../lib/actions'
 import { TreeArt } from './Tree'
+import FamilyStory, { FaqList } from './FamilyStory'
+import { GoogleReviewsSection } from '../components/Reviews'
+import { HOW_STEPS } from '../lib/demo'
 
 const ICONS = [Search, HeartHandshake, Sprout, ScanLine, Landmark]
 const priceText = (p: Pkg) => p.unit === 'flat' ? money(p.price) : `${p.price < 10 ? money2(p.price) : money(p.price)} ${unitLabel(p.unit).replace('per ', '/ ')}`
@@ -24,6 +27,16 @@ function PkgCard({ p }: { p: Pkg }) {
       <Link to={`/contact?topic=quote&pkg=${p.id}`} className={`btn mt-auto ${p.featured ? 'btn-primary' : 'btn-ghost'} mt-5`}>Request a quote</Link>
     </div>
   )
+}
+
+
+function bizCards(s: ReturnType<typeof useStore>) {
+  const b = s.settings.business
+  return [
+    [Phone, b.phone, b.hours, 'tel:' + b.phone.replace(/\D/g, '')],
+    [MapPin, 'United States of America', b.address, b.mapUrl],
+    [Mail, b.email, 'Contact me every time!', '/contact'],
+  ] as const
 }
 
 export function Home() {
@@ -64,16 +77,25 @@ export function Home() {
       </section>
       <section className="mx-auto max-w-6xl px-4 py-14">
         <h2 className="font-serif text-3xl font-semibold">How it works</h2>
-        <ol className="mt-8 grid gap-5 md:grid-cols-4">{[['Say hello', 'Send a message or book a consultation. Tell me what you hope to learn.'], ['Get a quote', 'You receive a clear written quote for the work, with scope, hours and deliverables. Accept it online.'], ['Share what you know', 'A friendly questionnaire collects names, dates, documents and photos. Fill in only what you know.'], ['Receive your findings', 'A documented report with sources, charts and next steps, shared in your private client page.']].map(([t, b], i) => (
-          <li key={t} className="rounded-xl border border-line p-5"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand font-bold text-ink">{i + 1}</span><div className="mt-3 font-serif text-lg font-semibold">{t}</div><p className="mt-1 text-sm text-slate2">{b}</p></li>))}</ol>
+        <p className="mt-2 max-w-2xl text-slate2">A clear path from the first conversation to a documented report. You can start with a booking, a message, or the questionnaire—whichever feels easiest.</p>
+        <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">{HOW_STEPS.map((s, i) => (
+          <li key={s.t} className="rounded-xl border border-line p-5"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand font-bold text-ink">{i + 1}</span><div className="mt-3 font-serif text-lg font-semibold">{s.t}</div><p className="mt-1 text-sm text-slate2">{s.b}</p></li>))}</ol>
+        <div className="mt-6 flex flex-wrap gap-2"><Link to="/book" className="btn btn-primary">Book a consultation</Link><Link to="/intake/new" className="btn btn-ghost">Fill in the questionnaire</Link></div>
       </section>
       <section className="bg-mist"><div className="mx-auto max-w-6xl px-4 py-14">
         <h2 className="font-serif text-3xl font-semibold">Testimonials</h2><p className="mt-2 text-slate2">Real stories from families who’ve discovered their roots and strengthened their bonds through our services.</p>
         <div className="mt-8 grid gap-4 md:grid-cols-3">{TESTIMONIALS.slice(0, 3).map(([q, n]) => <figure key={n} className="rounded-xl bg-white p-5"><Quote size={20} className="text-brand" /><blockquote className="mt-2 text-sm">“{q}”</blockquote><figcaption className="mt-3 text-sm font-semibold">{n}</figcaption></figure>)}</div>
       </div></section>
+      <GoogleReviewsSection />
+      <FamilyStory />
+      <section className="mx-auto max-w-6xl px-4 py-14">
+        <h2 className="font-serif text-3xl font-semibold">Questions families often ask</h2>
+        <p className="mt-2 mb-6 max-w-2xl text-slate2">Short answers to the practical questions. If yours is not here, send a message or book a consultation.</p>
+        <FaqList />
+      </section>
       <section className="mx-auto max-w-6xl px-4 py-14"><div className="rounded-2xl bg-brand-lt p-8 text-center sm:p-12">
-        <h2 className="font-serif text-3xl font-semibold">Ready to discover your family’s story?</h2><p className="mx-auto mt-2 max-w-xl text-slate2">Contact me today to schedule a consultation and take the first step toward uncovering your family’s legacy.</p>
-        <div className="mt-5 flex flex-wrap justify-center gap-3"><Link to="/contact" className="btn btn-primary px-6 py-3 text-base">Contact Us</Link><Link to="/contact?topic=quote" className="btn btn-ghost px-6 py-3 text-base">Get a quote</Link></div></div></section>
+        <h2 className="font-serif text-3xl font-semibold">Ready to discover your family’s story?</h2><p className="mx-auto mt-2 max-w-xl text-slate2">Book a consultation or send a message and take the first step toward uncovering your family’s legacy.</p>
+        <div className="mt-5 flex flex-wrap justify-center gap-3"><Link to="/book" className="btn btn-primary px-6 py-3 text-base">Book a consultation</Link><Link to="/contact" className="btn btn-ghost px-6 py-3 text-base">Contact Us</Link></div></div></section>
     </div>
   )
 }
@@ -146,7 +168,8 @@ export function Contact() {
     <div><PageHead title="Contact" sub="Ready to explore your family’s past? Whether you’re starting your genealogical journey, need research assistance, or seeking mediation support, we’re here to help." />
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:grid-cols-5">
         <div className="space-y-4 md:col-span-2">
-          {[[Phone, BIZ.phone, BIZ.hours], [MapPin, 'United States of America', BIZ.city], [Mail, BIZ.email, 'Contact me every time!']].map(([I, a, b]: any) => <div key={a} className="flex gap-3 rounded-xl border border-line p-4"><I size={20} className="mt-0.5 text-brand-dk" /><div><div className="font-semibold">{a}</div><div className="text-sm text-slate2">{b}</div></div></div>)}
+          {bizCards(s).map(([I, a, b, href]: any) => <div key={String(a)} className="flex gap-3 rounded-xl border border-line p-4"><I size={20} className="mt-0.5 shrink-0 text-brand-dk" /><div><div className="font-semibold">{href && String(href).startsWith('http') ? <a href={href} target="_blank" rel="noreferrer" className="hover:underline">{a}</a> : href && String(href).startsWith('tel:') ? <a href={href} className="hover:underline">{a}</a> : a}</div><div className="text-sm text-slate2">{b}</div>{href && String(href).startsWith('http') && <a href={href} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-semibold text-brand-dk underline">View on Google Maps</a>}</div></div>)}
+          <Link to="/book" className="btn btn-primary w-full">Book a consultation</Link>
           <div className="rounded-xl bg-brand-lt p-4 text-sm"><b>Already know a few names and dates?</b><p className="mt-1">The family history questionnaire lets you share what you know, upload photos and documents, and skip anything you don’t.</p><Link to="/intake/new" className="mt-2 inline-block font-semibold text-brand-dk underline">Start the questionnaire</Link></div>
         </div>
         <div className="md:col-span-3">
@@ -167,3 +190,7 @@ export function Privacy() {
   return <div><PageHead title="Privacy policy" /><div className="mx-auto max-w-2xl space-y-4 px-4 py-12 text-sm text-slate2"><p>Your family information is confidential. It is used only to carry out the research you request and is never sold or shared. Details about living people are handled with particular care, and sensitive discoveries are discussed with you before they are written down.</p><p>Documents and photos you upload are stored securely and visible only to you and Alice. You can ask for your information to be deleted at any time.</p><p>This is a demonstration. In this demo, everything you enter is stored in your own browser only.</p><Link to="/contact" className="btn btn-primary">Contact me</Link></div></div>
 }
 void Dna; void Clock
+
+export function FaqPage() {
+  return <div><PageHead title="Questions families often ask" sub="Short answers to the practical questions. If yours is not here, send a message or book a consultation." /><div className="mx-auto max-w-3xl px-4 py-12"><FaqList /><div className="mt-8 flex flex-wrap gap-2"><Link to="/book" className="btn btn-primary">Book a consultation</Link><Link to="/contact" className="btn btn-ghost">Send a message</Link></div></div></div>
+}

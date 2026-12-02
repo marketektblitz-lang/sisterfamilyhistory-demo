@@ -7,7 +7,9 @@ import { Badge, Confirm, Field, Modal, PageHeader, Progress, Switch, Tabs, statu
 import { ActivityPanel, CopyLink, LINE_NAME, clientUrl } from './shared'
 import { IntakeForm, PersonFields, AddPerson, patchIntake } from '../forms/IntakeForm'
 import { Files, FileChip } from '../forms/Files'
-import { Pedigree } from '../components/Pedigree'
+import { FamilyTimeline, GenerationList, Pedigree } from '../components/Pedigree'
+import { RequestReview } from '../components/Reviews'
+import { ReportCard } from './Report'
 import { STEPS, stepProgress } from '../forms/schema'
 import { hoursUsed, invStatus, invTotal, logActivity } from '../lib/calc'
 import { makeDeliverable } from '../lib/export'
@@ -28,7 +30,7 @@ export default function ProjectDetail() {
   const c = s.contacts.find(x => x.id === p.contactId)!; const mut = (fn: (x: Project) => void) => update(q => fn(q.projects.find(z => z.id === p.id)!))
   return (
     <div>
-      <PageHeader title={p.name} sub={`${p.code} · ${LINE_NAME[p.line]} · `} actions={<><button className="btn btn-ghost" onClick={() => setLink(true)}><ExternalLink size={15} />Client page link</button><button className="btn btn-ghost" onClick={() => setDel(true)}><Trash2 size={15} />Delete</button></>} />
+      <PageHeader title={p.name} sub={`${p.code} · ${LINE_NAME[p.line]} · `} actions={<><Link to={`/app/reports/${p.id}`} className="btn btn-ghost">Open report</Link>{p.status === 'Completed' && <RequestReviewBtn contactId={p.contactId} projectId={p.id} />}<button className="btn btn-ghost" onClick={() => setLink(true)}><ExternalLink size={15} />Client page link</button><button className="btn btn-ghost" onClick={() => setDel(true)}><Trash2 size={15} />Delete</button></>} />
       <div className="-mt-3 mb-3 text-sm text-slate2">Client: <Link className="font-semibold text-brand-dk underline" to={`/app/clients/${c.id}`}>{c.name}</Link> · due {fmtDate(p.due)}</div>
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <Field label="Project status"><select className="inp" value={p.status} onChange={e => { mut(x => { x.status = e.target.value as Project['status'] }); update(q => logActivity(q, 'project', p.id, `Status set to ${e.target.value}.`)); toast('Status updated') }}>{['Active', 'On hold', 'Completed'].map(x => <option key={x}>{x}</option>)}</select></Field>
@@ -56,6 +58,7 @@ function Overview({ p, mut }: M) {
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
+        {p.deliverables.some(d => d.type === 'Research report') && <ReportCard projectId={p.id} />}
         <div className="card p-4"><h2 className="mb-2 font-serif text-lg font-semibold">Scope</h2><textarea rows={3} className="inp" aria-label="Project summary" value={p.summary} onChange={e => mut(x => { x.summary = e.target.value })} /><p className="mt-1 text-xs text-slate2">Saves automatically.</p></div>
         <div className="card p-4"><h2 className="mb-2 font-serif text-lg font-semibold">Research questions</h2>
           <ul className="space-y-2">{p.objectives.map(o => <li key={o.id} className="flex flex-col gap-2 sm:flex-row sm:items-center"><input aria-label="Research question" className="inp flex-1" value={o.text} onChange={e => mut(x => { x.objectives.find(z => z.id === o.id)!.text = e.target.value })} /><select aria-label="Question status" className="inp sm:w-36" value={o.status} onChange={e => mut(x => { x.objectives.find(z => z.id === o.id)!.status = e.target.value as typeof o.status })}>{['Open', 'In progress', 'Resolved', 'Brick wall'].map(x => <option key={x}>{x}</option>)}</select><button aria-label="Remove question" className="rounded p-2 hover:bg-mist" onClick={() => mut(x => { x.objectives = x.objectives.filter(z => z.id !== o.id) })}><Trash2 size={15} /></button></li>)}</ul>
@@ -97,14 +100,18 @@ function PersonModal({ iid, pid, onClose }: { iid: string; pid: string; onClose:
   )
 }
 function TreeTab({ p }: { p: Project }) {
-  const s = useStore(); const i = s.intakes.find(x => x.id === p.intakeId); const [sel, setSel] = useState<string | null>(null); const [add, setAdd] = useState<number | boolean>(false); const toast = useToast()
+  const s = useStore(); const i = s.intakes.find(x => x.id === p.intakeId); const [sel, setSel] = useState<string | null>(null); const [add, setAdd] = useState<number | boolean>(false); const [treeView, setTreeView] = useState<'Chart' | 'By generation'>('Chart'); const toast = useToast()
   if (!i) return <div className="card p-6 text-center text-sm text-slate2">No intake yet, so there is no tree.</div>
   const others = i.persons.filter(x => !x.slot && personFull(x))
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-serif text-lg font-semibold">Family tree</h2><p className="text-sm text-slate2">Built from the intake answers. Tap a person to view or edit; edits update the intake.</p></div>
         <div className="flex flex-wrap gap-2"><button className="btn btn-primary btn-sm" onClick={() => setAdd(true)}><UserPlus size={14} />Add another person</button><button className="btn btn-ghost btn-sm" onClick={() => { download(`${p.code}-tree.ged`, gedcom(i, p.name)); toast('GEDCOM downloaded') }}><Download size={14} />GEDCOM</button><button className="btn btn-ghost btn-sm" onClick={() => download(`${p.code}-pedigree.txt`, pedigreeText(i))}><Download size={14} />Pedigree</button><button className="btn btn-ghost btn-sm" onClick={() => download(`${p.code}-family-group-sheets.txt`, [2, 4, 6].map(n => familyGroupSheet(i, n)).join('\n\n----------------\n\n'))}><Download size={14} />Family group sheets</button><button className="btn btn-ghost btn-sm" onClick={() => download(`${p.code}-timeline.txt`, timelineText(i))}><Download size={14} />Timeline</button></div></div>
-      <Pedigree intake={i} onSelect={x => setSel(x.id)} onAdd={n => setAdd(n)} />
+      <div className="flex flex-wrap gap-2">
+        {(['Chart', 'By generation'] as const).map(v => <button key={v} className={`btn btn-sm ${treeView === v ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTreeView(v)}>{v}</button>)}
+      </div>
+      {treeView === 'Chart' ? <Pedigree intake={i} onSelect={x => setSel(x.id)} onAdd={n => setAdd(n)} /> : <div className="card p-4"><GenerationList intake={i} onSelect={x => setSel(x.id)} onAdd={n => setAdd(n)} /></div>}
+      <FamilyTimeline intake={i} onSelect={x => { const person = i.persons.find(z => z.id === x.id); if (person) setSel(person.id) }} />
       {others.length > 0 && <div className="card p-4"><h3 className="mb-2 font-semibold">Spouses, children, siblings and other relatives</h3><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{others.map(x => <button key={x.id} onClick={() => setSel(x.id)} className="rounded-lg border border-line p-3 text-left text-sm hover:border-brand"><div className="text-xs font-semibold uppercase text-slate2">{x.relation || x.role}</div><div className="font-medium">{personFull(x)}</div><div className="text-xs text-slate2">{x.birthDate ? `b. ${x.birthDate}` : ''} {x.birthPlace}</div></button>)}</div></div>}
       {sel && <PersonModal iid={i.id} pid={sel} onClose={() => setSel(null)} />}
       {add && <Modal wide title="Add a person" onClose={() => setAdd(false)}><AddPerson intake={i} by={s.settings.userName} defaultSlot={typeof add === 'number' ? add : undefined} onDone={() => setAdd(false)} /></Modal>}
@@ -136,7 +143,7 @@ function DelTab({ p, mut }: M) {
     <div>
       <div className="mb-3 flex items-center justify-between"><p className="text-sm text-slate2">Reports, charts and records you will hand to the client. Delivered items appear on their project page.</p><button className="btn btn-primary btn-sm" onClick={() => setAdd(true)}><Plus size={14} />Add deliverable</button></div>
       <div className="card divide-y divide-line">{p.deliverables.map(d => <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div><div className="font-semibold">{d.title}</div><div className="text-xs text-slate2">{d.type} · due {fmtDate(d.due)}{d.delivered ? ` · delivered ${fmtDate(d.delivered)}` : ''}</div></div>
-        <div className="flex flex-wrap items-center gap-2"><select aria-label="Deliverable status" className="inp w-40" value={d.status} onChange={e => { const v = e.target.value as Deliverable['status']; mut(x => { const z = x.deliverables.find(y => y.id === d.id)!; z.status = v; z.delivered = v === 'Delivered' ? today() : undefined }); if (v === 'Delivered') { update(q => logActivity(q, 'project', p.id, `Delivered: ${d.title}.`)); toast('Marked delivered; visible on the client page') } }}>{['Not started', 'In progress', 'Ready for review', 'Delivered'].map(x => <option key={x}>{x}</option>)}</select>
+        <div className="flex flex-wrap items-center gap-2">{d.type === 'Research report' && <Link to={`/app/reports/${p.id}`} className="btn btn-ghost btn-sm">Open preview</Link>}<select aria-label="Deliverable status" className="inp w-40" value={d.status} onChange={e => { const v = e.target.value as Deliverable['status']; mut(x => { const z = x.deliverables.find(y => y.id === d.id)!; z.status = v; z.delivered = v === 'Delivered' ? today() : undefined }); if (v === 'Delivered') { update(q => logActivity(q, 'project', p.id, `Delivered: ${d.title}.`)); toast('Marked delivered; visible on the client page') } }}>{['Not started', 'In progress', 'Ready for review', 'Delivered'].map(x => <option key={x}>{x}</option>)}</select>
           <button className="btn btn-ghost btn-sm" onClick={() => makeDeliverable(s, p, d)}><Download size={13} />Generate</button><button aria-label="Remove deliverable" className="rounded p-2 hover:bg-mist" onClick={() => mut(x => { x.deliverables = x.deliverables.filter(z => z.id !== d.id) })}><Trash2 size={15} /></button></div></div>)}{p.deliverables.length === 0 && <p className="p-6 text-center text-sm text-slate2">No deliverables yet.</p>}</div>
       {add && <Modal title="Add deliverable" onClose={() => setAdd(false)} footer={<><button className="btn btn-ghost" onClick={() => setAdd(false)}>Cancel</button><button className="btn btn-primary" onClick={() => { mut(x => { x.deliverables.push({ id: uid(), title: f.title || f.type, type: f.type, status: 'Not started', due: f.due }) }); setAdd(false); toast('Deliverable added') }}>Add</button></>}>
         <div className="space-y-3"><Field label="Title"><input className="inp" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="e.g. Family group sheets, Hargrove couple" /></Field><Field label="Type"><select className="inp" value={f.type} onChange={e => setF({ ...f, type: e.target.value as DelType })}>{DEL_TYPES.map(x => <option key={x}>{x}</option>)}</select></Field><Field label="Due"><input type="date" className="inp" value={f.due} onChange={e => setF({ ...f, due: e.target.value })} /></Field></div></Modal>}
@@ -160,4 +167,9 @@ function BillingTab({ p }: { p: Project }) {
     <div className="grid gap-4 lg:grid-cols-2"><div className="card p-4"><div className="mb-2 flex items-center justify-between"><h2 className="font-serif text-lg font-semibold">Invoices</h2><Link to={`/app/invoices?new=1&project=${p.id}`} className="btn btn-primary btn-sm"><Plus size={14} />New invoice</Link></div>{invs.map(i => <Link key={i.id} to={`/app/invoices/${i.id}`} className="flex items-center justify-between gap-2 border-t border-line py-2 text-sm first:border-0"><span>{i.number} · {i.label.slice(0, 40)}</span><span className="flex items-center gap-2">{money(invTotal(i))}<Badge tone={statusTone(invStatus(i))}>{invStatus(i)}</Badge></span></Link>)}{invs.length === 0 && <p className="text-sm text-slate2">No invoices yet.</p>}</div>
       <div className="card p-4"><h2 className="mb-2 font-serif text-lg font-semibold">Quote</h2>{qs.map(q => <Link key={q.id} to={`/app/quotes/${q.id}`} className="flex items-center justify-between gap-2 text-sm"><span>{q.number} · {q.title}</span><Badge tone={statusTone(q.status)}>{q.status}</Badge></Link>)}{qs.length === 0 && <p className="text-sm text-slate2">This project did not come from a quote.</p>}</div></div>
   )
+}
+
+function RequestReviewBtn({ contactId, projectId }: { contactId: string; projectId?: string }) {
+  const [open, setOpen] = useState(false)
+  return <><button className="btn btn-ghost" onClick={() => setOpen(true)}>Request a review</button>{open && <RequestReview contactId={contactId} projectId={projectId} onClose={() => setOpen(false)} />}</>
 }

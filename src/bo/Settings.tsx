@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Cloud, Plus, Trash2, Upload, Download, HardDrive } from 'lucide-react'
+import { Cloud, Plus, Trash2, Upload, Download, HardDrive, RefreshCw, Star } from 'lucide-react'
 import { useStore, update, resetDemo, replaceState, getState } from '../lib/store'
 import type { BackupDest, LineSlug, Pkg, State } from '../lib/types'
 import { Badge, Confirm, Field, Modal, PageHeader, Switch, Tabs, useToast } from '../components/ui'
@@ -7,7 +7,7 @@ import { LINES } from '../lib/content'
 import { unitLabel } from '../lib/calc'
 import { download, fmtDate, money2, uid } from '../lib/util'
 
-const TABS = ['Business', 'Services & prices', 'Quotes & invoices', 'Payments', 'Client portal', 'Notifications', 'Backup', 'Data'] as const
+const TABS = ['Business', 'Services & prices', 'Quotes & invoices', 'Payments', 'Integrations', 'Client portal', 'Notifications', 'Backup', 'Data'] as const
 const Row = ({ label, sub, children }: { label: string; sub?: string; children: React.ReactNode }) => <div className="flex items-center justify-between gap-4 border-b border-line py-3 last:border-0"><div><div className="text-sm font-medium">{label}</div>{sub && <div className="text-xs text-slate2">{sub}</div>}</div>{children}</div>
 const stamp = (s?: string) => s ? new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Never'
 
@@ -19,9 +19,12 @@ export default function SettingsPage() {
       <PageHeader title="Settings" sub="Less-used options live here. Everything saves automatically." />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       <div className="card max-w-4xl p-5">
-        {tab === 'Business' && <div className="grid gap-3 sm:grid-cols-2"><Field label="Business name"><input className="inp" value={st.business.name} onChange={e => set(x => { x.business.name = e.target.value })} /></Field><Field label="Your name"><input className="inp" value={st.userName} onChange={e => set(x => { x.userName = e.target.value; x.business.owner = e.target.value })} /></Field><Field label="Location"><input className="inp" value={st.business.address} onChange={e => set(x => { x.business.address = e.target.value })} /></Field><Field label="Phone"><input className="inp" value={st.business.phone} onChange={e => set(x => { x.business.phone = e.target.value })} /></Field><Field label="Email"><input className="inp" value={st.business.email} onChange={e => set(x => { x.business.email = e.target.value })} /></Field><Field label="Hours"><input className="inp" value={st.business.hours} onChange={e => set(x => { x.business.hours = e.target.value })} /></Field></div>}
+        {tab === 'Business' && <div className="grid gap-3 sm:grid-cols-2"><Field label="Business name"><input className="inp" value={st.business.name} onChange={e => set(x => { x.business.name = e.target.value })} /></Field><Field label="Your name"><input className="inp" value={st.userName} onChange={e => set(x => { x.userName = e.target.value; x.business.owner = e.target.value })} /></Field><Field label="Location"><input className="inp" value={st.business.address} onChange={e => set(x => { x.business.address = e.target.value })} /></Field><Field label="Phone"><input className="inp" value={st.business.phone} onChange={e => set(x => { x.business.phone = e.target.value })} /></Field><Field label="Email"><input className="inp" value={st.business.email} onChange={e => set(x => { x.business.email = e.target.value })} /></Field><Field label="Hours"><input className="inp" value={st.business.hours} onChange={e => set(x => { x.business.hours = e.target.value })} /></Field>
+          <Field label="Google Maps link" className="sm:col-span-2"><input className="inp" value={st.business.mapUrl} onChange={e => set(x => { x.business.mapUrl = e.target.value })} placeholder="https://maps.google.com/..." /></Field>
+          <p className="sm:col-span-2 text-xs text-slate2">Address, phone, hours and this map link appear in the site footer and on the contact page as soon as you change them.</p></div>}
         {tab === 'Services & prices' && <Catalog />}
         {tab === 'Quotes & invoices' && <div className="grid gap-3 sm:grid-cols-2"><Field label="Quote number prefix"><input className="inp" value={st.quote.prefix} onChange={e => set(x => { x.quote.prefix = e.target.value })} /></Field><Field label="Quote valid for (days)"><input type="number" className="inp" value={st.quote.validDays} onChange={e => set(x => { x.quote.validDays = +e.target.value })} /></Field><Field label="Default retainer / deposit (%)"><input type="number" className="inp" value={st.quote.depositPct} onChange={e => set(x => { x.quote.depositPct = +e.target.value })} /></Field><Field label="Standard hourly rate ($)"><input type="number" className="inp" value={st.quote.hourly} onChange={e => set(x => { x.quote.hourly = +e.target.value })} /></Field><Field label="Quote terms (agreement text)" className="sm:col-span-2"><textarea rows={7} className="inp text-xs" value={st.quote.terms} onChange={e => set(x => { x.quote.terms = e.target.value })} /></Field><Field label="Invoice prefix"><input className="inp" value={st.invoice.prefix} onChange={e => set(x => { x.invoice.prefix = e.target.value })} /></Field><Field label="Payment terms (days)"><input type="number" className="inp" value={st.invoice.terms} onChange={e => set(x => { x.invoice.terms = +e.target.value })} /></Field><Field label="Invoice footer" className="sm:col-span-2"><textarea rows={2} className="inp" value={st.invoice.footer} onChange={e => set(x => { x.invoice.footer = e.target.value })} /></Field></div>}
+        {tab === 'Integrations' && <Integrations />}
         {tab === 'Payments' && <div className="space-y-4"><div className="rounded-lg bg-mist p-3 text-sm">Connect a payment provider so clients can pay retainers and invoices from a link: Stripe or Square for cards, and ACH bank transfer. <b>Demo mode:</b> nothing is charged.</div>
           <div className="grid gap-3 sm:grid-cols-2"><Field label="Provider"><select className="inp" value={st.payments.provider} onChange={e => set(x => { x.payments.provider = e.target.value as typeof st.payments.provider; x.payments.connected = false })}><option>Stripe</option><option>Square</option><option>ACH only</option></select></Field>
             <Field label="Mode"><select className="inp" value={st.payments.mode} onChange={e => set(x => { x.payments.mode = e.target.value as 'Demo' | 'Live' })}><option>Demo</option><option disabled>Live (requires your real account)</option></select></Field>
@@ -81,4 +84,60 @@ function Backup() {
     </div>
   )
 }
+
+function Integrations() {
+  const s = useStore(); const toast = useToast(); const g = s.settings.google; const b = s.settings.business
+  const setG = (fn: (x: typeof g) => void) => update(q => fn(q.settings.google))
+  const setB = (fn: (x: typeof b) => void) => update(q => fn(q.settings.business))
+  const [connect, setConnect] = useState(false)
+  const doConnect = () => { setG(x => { x.connected = true; x.connectedAt = new Date().toISOString() }); setConnect(false); toast('Google Business Profile connected (demo)') }
+  const refresh = () => { setG(x => { x.lastRefresh = new Date().toISOString() }); toast('Reviews refreshed (demo). Sample reviews are shown until a live Google profile is connected.') }
+  const avg = s.reviews.length ? (s.reviews.reduce((a, r) => a + r.rating, 0) / s.reviews.length) : 0
+  return (
+    <div className="space-y-8">
+      <div>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><h2 className="font-serif text-lg font-semibold">Google Business Profile</h2>{g.connected ? <Badge tone="green">Connected · Demo</Badge> : <Badge>Not connected</Badge>}</div>
+        <p className="mb-4 text-sm text-slate2">Connect a listing to show live reviews on the public site. This demo uses clearly fictional sample reviews until a real Place ID and profile URL are saved. Connecting here does not call Google.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Place ID"><input className="inp" value={g.placeId} onChange={e => setG(x => { x.placeId = e.target.value })} placeholder="ChIJ… (optional until you have one)" /></Field>
+          <Field label="Google profile URL"><input className="inp" value={g.profileUrl} onChange={e => setG(x => { x.profileUrl = e.target.value })} placeholder="https://maps.google.com/…" /></Field>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {g.connected ? <button className="btn btn-ghost" onClick={() => { setG(x => { x.connected = false; x.connectedAt = undefined }); toast('Disconnected') }}>Disconnect</button> : <button className="btn btn-primary" onClick={() => setConnect(true)}>Connect Google</button>}
+          <button className="btn btn-ghost" onClick={refresh}><RefreshCw size={14} />Refresh reviews</button>
+        </div>
+        {g.lastRefresh && <p className="mt-2 text-xs text-slate2">Last refreshed {new Date(g.lastRefresh).toLocaleString()}</p>}
+      </div>
+      <div>
+        <h3 className="mb-2 font-semibold">Show reviews on the website</h3>
+        <Row label="Show the Google reviews section on the home page"><Switch label="Show reviews on the site" checked={g.showOnSite} onChange={v => setG(x => { x.showOnSite = v })} /></Row>
+        <div className="grid gap-3 sm:grid-cols-2 mt-3">
+          <Field label="Minimum stars to display"><select className="inp" value={g.minStars} onChange={e => setG(x => { x.minStars = +e.target.value })}>{[1,2,3,4,5].map(n => <option key={n} value={n}>{n}+ stars</option>)}</select></Field>
+          <Field label="How many reviews to show"><select className="inp" value={g.showCount} onChange={e => setG(x => { x.showCount = +e.target.value })}>{[3,4,5,6].map(n => <option key={n} value={n}>{n}</option>)}</select></Field>
+        </div>
+      </div>
+      <div>
+        <h3 className="mb-1 font-semibold">Google business information</h3>
+        <p className="mb-3 text-sm text-slate2">These details also live under Business. They feed the public footer and contact page.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Address"><input className="inp" value={b.address} onChange={e => setB(x => { x.address = e.target.value })} /></Field>
+          <Field label="Phone"><input className="inp" value={b.phone} onChange={e => setB(x => { x.phone = e.target.value })} /></Field>
+          <Field label="Hours"><input className="inp" value={b.hours} onChange={e => setB(x => { x.hours = e.target.value })} /></Field>
+          <Field label="Map link"><input className="inp" value={b.mapUrl} onChange={e => setB(x => { x.mapUrl = e.target.value })} /></Field>
+        </div>
+      </div>
+      <div>
+        <div className="mb-2 flex items-center justify-between"><h3 className="font-semibold">Reviews</h3><span className="text-sm text-slate2">{avg.toFixed(1)} average · {s.reviews.length} sample reviews</span></div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-sm"><thead className="border-b border-line"><tr><th className="th">Reviewer</th><th className="th">Stars</th><th className="th">Date</th><th className="th">Review</th></tr></thead>
+          <tbody className="divide-y divide-line">{s.reviews.map(r => <tr key={r.id}><td className="td font-medium">{r.author}{r.fictional && <span className="block text-[10px] uppercase text-slate2">Sample</span>}</td><td className="td">{r.rating} / 5</td><td className="td">{fmtDate(r.date)}</td><td className="td">{r.text}</td></tr>)}</tbody></table></div>
+      </div>
+      {connect && <Modal title="Connect Google Business Profile" onClose={() => setConnect(false)} footer={<><button className="btn btn-ghost" onClick={() => setConnect(false)}>Cancel</button><button className="btn btn-primary" onClick={doConnect}>Connect (demo)</button></>}>
+        <p className="text-sm">In production this would sign you into Google and request access to your Business Profile. In this demo, connecting marks the integration as connected and keeps the sample reviews on the site until a real Place ID and profile URL are saved.</p>
+        <div className="mt-3 grid gap-3"><Field label="Place ID"><input className="inp" value={g.placeId} onChange={e => setG(x => { x.placeId = e.target.value })} /></Field><Field label="Profile URL"><input className="inp" value={g.profileUrl} onChange={e => setG(x => { x.profileUrl = e.target.value })} /></Field></div>
+      </Modal>}
+    </div>
+  )
+}
+
+void Star
 void fmtDate

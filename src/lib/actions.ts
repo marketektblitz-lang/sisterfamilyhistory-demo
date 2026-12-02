@@ -1,4 +1,4 @@
-import type { DelType, Intake, LineSlug, Project, State } from './types'
+import type { Consultation, DelType, Intake, LineSlug, Project, State } from './types'
 import { emptyPerson, RESEARCH_STAGES } from './types'
 import { logActivity, nextNumber, quoteDeposit, quoteTotal, subtotal } from './calc'
 import { addDays, today, uid } from './util'
@@ -67,4 +67,19 @@ export function convertQuote(s: State, quoteId: string): { projectId: string; in
   logActivity(s, 'quote', q.id, `Converted to project ${p.code} and invoice ${inv.number}.`)
   void subtotal; void RESEARCH_STAGES
   return { projectId: pid, invoiceId: inv.id }
+}
+
+export function bookConsultation(s: State, o: { name: string; email: string; phone?: string; notes?: string; type: string; date: string; time: string; duration: number; line?: LineSlug }) {
+  const taken = s.consultations.some(x => x.status === 'Scheduled' && x.date === o.date && x.time === o.time)
+  if (taken) return { error: 'That time is already booked. Please choose another slot.' }
+  let c = s.contacts.find(x => o.email && x.email.toLowerCase() === o.email.toLowerCase())
+  if (!c) { c = { id: 'c' + uid(), name: o.name || 'Consultation', email: o.email, phone: o.phone || '', city: '', relation: '', source: 'Website booking', notes: '', createdAt: today() }; s.contacts.push(c) }
+  else if (o.phone && !c.phone) c.phone = o.phone
+  const lead = { id: 'l' + uid(), contactId: c.id, title: o.type, line: o.line || 'research', value: 0, stage: 'Consultation booked' as const, source: 'Website booking', notes: o.notes || '', createdAt: today() }
+  s.leads.unshift(lead)
+  const ap: Consultation = { id: 'k' + uid(), contactId: c.id, leadId: lead.id, type: o.type, date: o.date, time: o.time, duration: o.duration, notes: o.notes || '', status: 'Scheduled', createdAt: today() }
+  s.consultations.push(ap)
+  logActivity(s, 'contact', c.id, `Consultation booked: ${o.type} on ${o.date} at ${o.time} (Pacific Time).`, 'system', 'Website')
+  logActivity(s, 'lead', lead.id, `Consultation booked from the website.`, 'system', 'Website')
+  return { consultationId: ap.id, leadId: lead.id, contactId: c.id }
 }

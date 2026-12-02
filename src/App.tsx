@@ -1,6 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './pub/Layout'
-import { Home, Services, ServiceDetail, About, Blog, BlogPost, Contact, Privacy } from './pub/pages'
+import { Home, Services, ServiceDetail, About, Blog, BlogPost, Contact, Privacy, FaqPage } from './pub/pages'
+import Book from './pub/Book'
 import { IntakePage, QuoteView, Pay, Portal } from './pub/Client'
 import { ToastHost } from './components/ui'
 import AppLayout from './bo/AppLayout'
@@ -13,6 +14,8 @@ import ProjectDetail from './bo/ProjectDetail'
 import Forms, { FormDetail } from './bo/Forms'
 import Invoices, { InvoiceDetail } from './bo/Invoices'
 import Settings from './bo/Settings'
+import Consultations from './bo/Consultations'
+import ReportViewer from './bo/Report'
 
 export default function App() {
   return (
@@ -28,6 +31,8 @@ export default function App() {
             <Route path="blog/:id" element={<BlogPost />} />
             <Route path="contact" element={<Contact />} />
             <Route path="privacy" element={<Privacy />} />
+            <Route path="book" element={<Book />} />
+            <Route path="faq" element={<FaqPage />} />
           </Route>
           <Route path="login" element={<Navigate to="/app" replace />} />
           <Route path="intake/:id" element={<IntakePage />} />
@@ -48,6 +53,8 @@ export default function App() {
             <Route path="invoices" element={<Invoices />} />
             <Route path="invoices/:id" element={<InvoiceDetail />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="consultations" element={<Consultations />} />
+            <Route path="reports/:id" element={<ReportViewer />} />
           </Route>
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

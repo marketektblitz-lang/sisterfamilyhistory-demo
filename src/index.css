@@ -25,3 +25,10 @@ h1,h2,h3,.serif { font-family: var(--font-serif); }
 .td { @apply px-3 py-2.5 text-sm; }
 
 }
+
+@media print {
+  body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .report-sheet { box-shadow: none !important; border: 0 !important; }
+  a { text-decoration: none; color: inherit; }
+}

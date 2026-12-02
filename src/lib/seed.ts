@@ -1,6 +1,7 @@
 import type { Activity, Contact, FileItem, Intake, Invoice, Lead, LineSlug, LogEntry, Person, Project, Quote, QItem, ResearchStage, State, Deliverable } from './types'
 import { emptyPerson } from './types'
 import { CATALOG, DEFAULT_TERMS, BIZ } from './content'
+import { DEFAULT_GOOGLE, SAMPLE_REVIEWS } from './demo'
 import { addDays, today } from './util'
 import { shortSlot } from './genea'
 
@@ -218,12 +219,21 @@ export function seed(): State {
     act('quote', 'q6', 3, 'system', 'Accepted online and signed by Gerald Whitfield.', 'Gerald Whitfield'),
     act('intake', 'in1', 38, 'system', 'Family history questionnaire submitted: 19 people, 5 files.', 'Linda Hargrove'),
   ]
+  const wd = (n: number) => { let i = n; for (let k = 0; k < 14; k++, i += n >= 0 ? 1 : -1) { const dy = new Date(Date.now() + i * 864e5).getDay(); if (dy !== 0 && dy !== 6) return d(i) } return d(n) }
+  const consultations = [
+    { id: 'k1', contactId: 'c9', leadId: 'l6', type: 'Research planning consultation', date: wd(2), time: '10:00 AM', duration: 45, notes: 'Father’s family from Nigeria and Texas. First conversation.', status: 'Scheduled' as const, createdAt: d(-6) },
+    { id: 'k2', contactId: 'c1', type: 'Research planning consultation', date: wd(8), time: '9:00 AM', duration: 45, notes: 'Interim findings call on the Hargrove line.', status: 'Scheduled' as const, createdAt: d(-3) },
+    { id: 'k3', contactId: 'c4', type: 'Getting started consultation', date: d(-150), time: '11:00 AM', duration: 30, notes: 'Discussed the Whitcomb starter project. Quote followed.', status: 'Completed' as const, createdAt: d(-152) },
+    { id: 'k4', contactId: 'c2', type: 'DNA discovery consultation', date: d(-40), time: '2:00 PM', duration: 60, notes: 'Reviewed half-sibling matches and a plan for outreach.', status: 'Completed' as const, createdAt: d(-44) },
+    { id: 'k5', contactId: 'c10', type: 'Getting started consultation', date: d(-42), time: '9:00 AM', duration: 30, notes: 'Decided to wait until spring.', status: 'Canceled' as const, createdAt: d(-45) },
+  ]
   return {
-    v: 1, contacts, leads, quotes, invoices, projects, intakes, files, activity,
+    v: 1, contacts, leads, quotes, invoices, projects, intakes, files, activity, reviews: SAMPLE_REVIEWS.map(r => ({ ...r })), consultations,
     backups: [{ id: 'b1', date: d(-1) + 'T02:00:00', target: 'Google Drive', sizeKb: 842, status: 'OK' }, { id: 'b2', date: d(-1) + 'T02:00:00', target: 'Dropbox', sizeKb: 842, status: 'OK' }],
     settings: {
       userName: BIZ.owner,
-      business: { name: BIZ.name, owner: BIZ.owner, email: BIZ.email, phone: BIZ.phone, address: BIZ.city, hours: BIZ.hours },
+      business: { name: BIZ.name, owner: BIZ.owner, email: BIZ.email, phone: BIZ.phone, address: BIZ.city, hours: BIZ.hours, mapUrl: 'https://www.google.com/maps/search/?api=1&query=Blythe,+California+92225' },
+      google: { ...DEFAULT_GOOGLE },
       catalog: CATALOG.map(p => ({ ...p })),
       quote: { prefix: 'Q-', validDays: 30, depositPct: 50, terms: DEFAULT_TERMS, hourly: 75 },
       invoice: { prefix: 'INV-', terms: 14, footer: 'Thank you for trusting Sister Family History with your family’s story.' },

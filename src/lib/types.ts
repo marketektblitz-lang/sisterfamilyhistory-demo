@@ -44,9 +44,14 @@ export type Intake = {
 export type Activity = { id: string; entity: 'lead' | 'contact' | 'project' | 'invoice' | 'quote' | 'intake'; entityId: string; text: string; date: string; by: string; kind: 'note' | 'call' | 'email' | 'meeting' | 'system' }
 export type BackupDest = { target: 'Google Drive' | 'Dropbox' | 'Own server'; connected: boolean; path: string; schedule: 'Daily' | 'Weekly' | 'Manual'; last?: string }
 export type BackupRun = { id: string; date: string; target: string; sizeKb: number; status: 'OK' }
+export type Review = { id: string; author: string; rating: number; text: string; date: string; fictional: boolean }
+export type Consultation = { id: string; contactId: string; leadId?: string; type: string; date: string; time: string; duration: number; notes: string; status: 'Scheduled' | 'Completed' | 'Canceled'; createdAt: string }
+export type GoogleSettings = { placeId: string; profileUrl: string; connected: boolean; connectedAt?: string; showOnSite: boolean; minStars: number; showCount: number; lastRefresh?: string }
+
 export type Settings = {
   userName: string
-  business: { name: string; owner: string; email: string; phone: string; address: string; hours: string }
+  business: { name: string; owner: string; email: string; phone: string; address: string; hours: string; mapUrl: string }
+  google: GoogleSettings
   catalog: Pkg[]
   quote: { prefix: string; validDays: number; depositPct: number; terms: string; hourly: number }
   invoice: { prefix: string; terms: number; footer: string }
@@ -57,7 +62,7 @@ export type Settings = {
 }
 export type State = {
   v: 1; settings: Settings; contacts: Contact[]; leads: Lead[]; quotes: Quote[]; invoices: Invoice[]; projects: Project[]; intakes: Intake[]
-  files: FileItem[]; activity: Activity[]; backups: BackupRun[]
+  files: FileItem[]; activity: Activity[]; backups: BackupRun[]; reviews: Review[]; consultations: Consultation[]
 }
 export const emptyPerson = (o: Partial<Person> = {}): Person => ({
   id: 'x' + Math.random().toString(36).slice(2, 9), role: 'ancestor', relation: '', given: '', surname: '', maiden: '', aliases: '', sex: '', confidence: '',

@@ -4,6 +4,7 @@ import { Plus, Search, Mail, Phone, MapPin, ClipboardList } from 'lucide-react'
 import { useStore, update } from '../lib/store'
 import { Badge, Confirm, Field, Modal, PageHeader, Table, Tabs, statusTone, useToast } from '../components/ui'
 import { ActivityPanel, CopyLink, clientUrl } from './shared'
+import { RequestReview } from '../components/Reviews'
 import { FileChip } from '../forms/Files'
 import { ensureIntake } from '../lib/actions'
 import { invStatus, invTotal, logActivity, quoteTotal } from '../lib/calc'
@@ -35,14 +36,14 @@ function NewClient({ onClose }: { onClose: () => void }) {
 }
 const TABS = ['Overview', 'Intake & files', 'Quotes & invoices', 'Activity'] as const
 export function ClientDetail() {
-  const { id } = useParams(); const s = useStore(); const nav = useNavigate(); const toast = useToast(); const c = s.contacts.find(x => x.id === id); const [tab, setTab] = useState<(typeof TABS)[number]>('Overview'); const [del, setDel] = useState(false); const [link, setLink] = useState<string | null>(null)
+  const { id } = useParams(); const s = useStore(); const nav = useNavigate(); const toast = useToast(); const c = s.contacts.find(x => x.id === id); const [tab, setTab] = useState<(typeof TABS)[number]>('Overview'); const [del, setDel] = useState(false); const [link, setLink] = useState<string | null>(null); const [ask, setAsk] = useState(false)
   if (!c) return <div className="card p-8 text-center"><p>Client not found.</p><Link to="/app/clients" className="btn btn-dark mt-3">Back to clients</Link></div>
   const set = (fn: (x: Contact) => void) => update(q => fn(q.contacts.find(z => z.id === id)!))
   const intakes = s.intakes.filter(i => i.contactId === c.id); const files = s.files.filter(f => f.contactId === c.id)
   const projects = s.projects.filter(p => p.contactId === c.id); const quotes = s.quotes.filter(q => q.contactId === c.id); const invs = s.invoices.filter(i => i.contactId === c.id)
   return (
     <div>
-      <PageHeader title={c.name} sub={`${c.city || 'Location not set'} · client since ${fmtDate(c.createdAt)}`} actions={<><button className="btn btn-ghost" onClick={() => nav(`/app/quotes?new=1&client=${c.id}`)}>New quote</button><button className="btn btn-primary" onClick={() => { let iid = ''; update(q => { iid = ensureIntake(q, c.id).id; logActivity(q, 'contact', c.id, 'Family history questionnaire link prepared for the client.') }); setLink(clientUrl(`/intake/${iid}`)) }}><ClipboardList size={16} />Send questionnaire</button></>} />
+      <PageHeader title={c.name} sub={`${c.city || 'Location not set'} · client since ${fmtDate(c.createdAt)}`} actions={<>{projects.some(x => x.status === 'Completed') && <button className="btn btn-ghost" onClick={() => setAsk(true)}>Request a review</button>}<button className="btn btn-ghost" onClick={() => nav(`/app/quotes?new=1&client=${c.id}`)}>New quote</button><button className="btn btn-primary" onClick={() => { let iid = ''; update(q => { iid = ensureIntake(q, c.id).id; logActivity(q, 'contact', c.id, 'Family history questionnaire link prepared for the client.') }); setLink(clientUrl(`/intake/${iid}`)) }}><ClipboardList size={16} />Send questionnaire</button></>} />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'Overview' && <div className="grid gap-4 lg:grid-cols-3"><div className="card space-y-3 p-4 lg:col-span-2"><div className="grid gap-3 sm:grid-cols-2"><Field label="Name"><input className="inp" value={c.name} onChange={e => set(x => { x.name = e.target.value })} /></Field><Field label="Email"><input className="inp" value={c.email} onChange={e => set(x => { x.email = e.target.value })} /></Field><Field label="Phone"><input className="inp" value={c.phone} onChange={e => set(x => { x.phone = e.target.value })} /></Field><Field label="City and state"><input className="inp" value={c.city} onChange={e => set(x => { x.city = e.target.value })} /></Field><Field label="Relationship to subject"><input className="inp" value={c.relation} onChange={e => set(x => { x.relation = e.target.value })} /></Field><Field label="Source"><input className="inp" value={c.source} onChange={e => set(x => { x.source = e.target.value })} /></Field></div><Field label="Notes"><textarea rows={4} className="inp" value={c.notes} onChange={e => set(x => { x.notes = e.target.value })} /></Field><p className="text-xs text-slate2">Changes save automatically.</p>
         <button className="btn btn-ghost btn-sm" onClick={() => setDel(true)}>Delete client</button></div>
@@ -55,6 +56,7 @@ export function ClientDetail() {
         <div className="card p-4"><h3 className="mb-2 font-semibold">Invoices</h3>{invs.map(i => <Link key={i.id} to={`/app/invoices/${i.id}`} className="flex items-center justify-between gap-2 border-t border-line py-2 text-sm first:border-0"><span>{i.number} · {i.label.slice(0, 36)}</span><span className="flex items-center gap-2">{money(invTotal(i))}<Badge tone={statusTone(invStatus(i))}>{invStatus(i)}</Badge></span></Link>)}{invs.length === 0 && <p className="text-sm text-slate2">No invoices yet.</p>}</div></div>}
       {tab === 'Activity' && <div className="card p-4"><ActivityPanel entity="contact" entityId={c.id} /></div>}
       {del && <Confirm title="Delete client?" body="This removes the client and their leads, questionnaire answers and files from the demo. Projects and invoices are kept." confirmLabel="Delete client" onClose={() => setDel(false)} onConfirm={() => { update(q => { q.contacts = q.contacts.filter(x => x.id !== c.id); q.leads = q.leads.filter(x => x.contactId !== c.id); q.intakes = q.intakes.filter(x => x.contactId !== c.id || x.projectId); q.files = q.files.filter(x => x.contactId !== c.id) }); toast('Client deleted'); nav('/app/clients') }} />}
+      {ask && <RequestReview contactId={c.id} projectId={projects.find(x => x.status === 'Completed')?.id} onClose={() => setAsk(false)} />}
       {link && <CopyLink title="Questionnaire link" url={link} onClose={() => setLink(null)} body="Send this link to the client. They fill in what they know and upload documents; it appears on their record." />}
     </div>
   )
